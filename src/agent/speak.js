@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import { TTSConfig as gptTTSConfig } from '../models/gpt.js';
 import { TTSConfig as geminiTTSConfig } from '../models/gemini.js';
+import { TTSConfig as edgeTTSConfig } from '../models/edge.js';
 
 let speakingQueue = []; // each item: {text, model, audioData, ready}
 let isSpeaking = false;
@@ -48,6 +49,8 @@ async function fetchRemoteAudio(txt, model) {
         return gptTTSConfig.sendAudioRequest(txt, mdl, voice, url);
     } else if (prov === 'google') {
         return geminiTTSConfig.sendAudioRequest(txt, mdl, voice, url);
+    } else if (prov === 'edge') {
+        return edgeTTSConfig.sendAudioRequest(txt, mdl, voice, url);
     }
     else {
         throw new Error(`TTS Provider ${prov} is not supported.`);

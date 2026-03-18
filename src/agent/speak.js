@@ -31,6 +31,7 @@ async function fetchRemoteAudio(txt, model) {
     function getModelUrl(prov) {
         if (prov === 'openai') return gptTTSConfig.baseUrl;
         if (prov === 'google') return geminiTTSConfig.baseUrl;
+        if (prov === 'edge') return edgeTTSConfig.baseUrl;
         return 'https://api.openai.com/v1';
     }
 

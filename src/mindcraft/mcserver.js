@@ -1,5 +1,6 @@
 import net from 'net';
 import mc from 'minecraft-protocol';
+import minecraftData from 'minecraft-data';
 
 /**
  * Scans the IP address for Minecraft LAN servers and collects their info.
@@ -33,9 +34,22 @@ export async function serverInfo(ip, port, timeout = 1000, verbose = false) {
             // extract version number from modded servers like "Paper 1.21.4"
             const version = response?.version?.name || '';
             const match = String(version).match(/\d+\.\d+(?:\.\d+)?/);
-            const numericVersion = match ? match[0] : null;
+            let numericVersion = match ? match[0] : null;
             if (numericVersion !== version) {
                 console.log(`Modded server found (${version}), attempting to use ${numericVersion}...`);
+            }
+
+            // A translation proxy (e.g. ViaProxy) can name a backend version this client cannot speak,
+            // while the status protocol number reveals the version the client actually has to use.
+            // Fall back to the protocol-mapped version when the named one is unsupported.
+            const isSupported = (v) => v != null && mc.supportedVersions.some(s => v === s || (v.startsWith(s) && v.charAt(s.length) === '.'));
+            const protocol = response?.version?.protocol;
+            if (!isSupported(numericVersion) && protocol > 0) {
+                const mapped = minecraftData.versions.pc.find(v => v.version === protocol);
+                if (mapped && isSupported(mapped.minecraftVersion)) {
+                    console.log(`Server reports "${version}" (protocol ${protocol}), but ${numericVersion} is unsupported; using protocol-mapped version ${mapped.minecraftVersion} instead (version bridge?).`);
+                    numericVersion = mapped.minecraftVersion;
+                }
             }
 
             const serverInfo = {

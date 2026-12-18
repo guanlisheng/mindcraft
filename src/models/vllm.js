@@ -7,8 +7,9 @@ import { strictFormat } from '../utils/text.js';
 
 export class VLLM {
     static prefix = 'vllm';
-    constructor(model_name, url) {
+    constructor(model_name, url, params) {
         this.model_name = model_name;
+        this.params = params; // extra request params, e.g. {"reasoning_effort": "low"}
 
         // Currently use self-hosted SGLang API for text generation; use OpenAI text-embedding-3-small model for simple embedding.
         let vllm_config = {};
@@ -41,6 +42,7 @@ export class VLLM {
             model: model,
             messages,
             stop: stop_seq,
+            ...(this.params || {})
         };
 
         let res = null;

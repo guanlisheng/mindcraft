@@ -82,6 +82,28 @@ export function initBot(username) {
     let pendingPositionPacket = null;
     const POSITION_THROTTLE_MS = 50;
     const originalWrite = bot._client.write.bind(bot._client);
+
+    // Backport of mineflayer#4137 (not in the 4.39.x releases): 1.21.2+ clients must send
+    // tick_end at the end of every client tick. Minecraft 26.3 servers enforce "at most one
+    // position packet per tick, counter reset only by tick_end", so without this the bot is
+    // kicked with invalid_player_movement (PrismarineJS/mineflayer#4189).
+    // The official fix sends tick_end inside the physics tick loop; here we pair a tick_end
+    // with every position packet that actually goes out (direct or throttle-queued). That
+    // stays correct even when event-loop stalls (e.g. LLM processing) batch physics callbacks
+    // into bursts — a separate unpaced timer drifts and lets 2 positions land in one tick.
+    let tickEndSupported = false;
+    bot.once('spawn', () => {
+        tickEndSupported = !!bot.supportFeature?.('sendsClientTickEndPacket');
+        console.log('[tick_end]', tickEndSupported ? 'enabled' : 'disabled', '(version', bot.version + ')');
+    });
+
+    function writeWithTickEnd(name, data) {
+        originalWrite(name, data);
+        if (tickEndSupported && bot._client?.state === 'play') {
+            try { originalWrite('tick_end', {}); } catch (e) { console.log('[tick_end] write failed:', e.message.slice(0, 80)); }
+        }
+    }
+
     bot._client.write = function(name, data) {
         if (name === 'position' || name === 'position_look' || name === 'look') {
             const now = Date.now();
@@ -91,7 +113,7 @@ export function initBot(username) {
                     pendingPositionPacket = setTimeout(() => {
                         pendingPositionPacket = null;
                         lastPositionUpdate = Date.now();
-                        originalWrite(name, data);
+                        writeWithTickEnd(name, data);
                     }, POSITION_THROTTLE_MS - (now - lastPositionUpdate));
                 }
                 return;
@@ -101,6 +123,7 @@ export function initBot(username) {
                 clearTimeout(pendingPositionPacket);
                 pendingPositionPacket = null;
             }
+            return writeWithTickEnd(name, data);
         }
         return originalWrite(name, data);
     };

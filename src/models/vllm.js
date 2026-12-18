@@ -7,8 +7,9 @@ import { strictFormat } from '../utils/text.js';
 
 export class VLLM {
     static prefix = 'vllm';
-    constructor(model_name, url) {
+    constructor(model_name, url, params) {
         this.model_name = model_name;
+        this.params = params; // extra request params, e.g. {"reasoning_effort": "low"}
 
         // Currently use self-hosted SGLang API for text generation; use OpenAI text-embedding-3-small model for simple embedding.
         let vllm_config = {};
@@ -30,10 +31,18 @@ export class VLLM {
             messages = strictFormat(messages);
         } 
 
+        // llama.cpp-based servers (e.g. Splash) reject system-only conversations with
+        // "messages must include a user message"; mindcraft's self-prompting sends
+        // system-only turns, so append a minimal user message in that case.
+        if (!messages.some(m => m.role === 'user')) {
+            messages.push({ 'role': 'user', 'content': '.' });
+        }
+
         const pack = {
             model: model,
             messages,
             stop: stop_seq,
+            ...(this.params || {})
         };
 
         let res = null;

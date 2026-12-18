@@ -30,6 +30,13 @@ export class VLLM {
             messages = strictFormat(messages);
         } 
 
+        // llama.cpp-based servers (e.g. Splash) reject system-only conversations with
+        // "messages must include a user message"; mindcraft's self-prompting sends
+        // system-only turns, so append a minimal user message in that case.
+        if (!messages.some(m => m.role === 'user')) {
+            messages.push({ 'role': 'user', 'content': '.' });
+        }
+
         const pack = {
             model: model,
             messages,
